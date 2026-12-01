@@ -127,7 +127,7 @@ describe('the agent launch is delivered against a live shell only', () => {
     // The trap: an id already standing under the launch's key when the launch
     // is armed. The watcher fires on it immediately, and main refuses the
     // write — the id tracks nothing live.
-    shells.register('aplexer:~/git/a:main', 'shell-stale');
+    shells.register('aplexer:apx-a', 'shell-stale');
     parkAgentLaunch(
       'conn-1',
       'main',
@@ -144,7 +144,7 @@ describe('the agent launch is delivered against a live shell only', () => {
 
     // The launch survived the refusal: the re-join registers the live id, the
     // watcher re-points, and the line goes to the shell that exists.
-    shells.register('aplexer:~/git/a:main', 'shell-live');
+    shells.register('aplexer:apx-a', 'shell-live');
     await flush();
 
     expect(input).toHaveBeenCalledTimes(2);
@@ -154,7 +154,7 @@ describe('the agent launch is delivered against a live shell only', () => {
 
     // Delivered means consumed: a later registration cannot fire the line
     // again.
-    shells.register('aplexer:~/git/a:main', 'shell-after');
+    shells.register('aplexer:apx-a', 'shell-after');
     await flush();
     expect(input).toHaveBeenCalledTimes(2);
 

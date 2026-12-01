@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IpcContext } from '../../src/main/ipc/context';
 
@@ -74,22 +75,26 @@ describe('gateway ipc', () => {
   it('reads pairings for the signed-in account and the userData enrollment file', async () => {
     state.pairings.mockReturnValueOnce([]);
     await invoke(ipc.gateway.pairings);
-    expect(state.pairings).toHaveBeenCalledWith('C:\\unit-user-data\\gateway-hosts.json', 'unit-account-sub');
+    expect(state.pairings).toHaveBeenCalledWith(join('C:/unit-user-data', 'gateway-hosts.json'), 'unit-account-sub');
   });
 
   it('answers no pairings when there is no usable sign-in', async () => {
     state.getIdToken.mockRejectedValueOnce(new Error('not signed in'));
     await invoke(ipc.gateway.pairings);
-    expect(state.pairings).toHaveBeenCalledWith('C:\\unit-user-data\\gateway-hosts.json', null);
+    expect(state.pairings).toHaveBeenCalledWith(join('C:/unit-user-data', 'gateway-hosts.json'), null);
   });
 
   it('lists and creates client keys in the userData key registry', async () => {
     await invoke(ipc.gateway.clientKeys);
     const listed = state.listKeys.mock.calls[0]?.[0] as { sshDir: string; registryPath: string } | undefined;
     expect(listed?.sshDir).toMatch(/[\\/]\.ssh$/);
-    expect(listed?.registryPath).toBe('C:\\unit-user-data\\gateway-keys.json');
+    expect(listed?.registryPath).toBe(join('C:/unit-user-data', 'gateway-keys.json'));
     await invoke(ipc.gateway.createClientKey, 'work key');
-    expect(state.createKey).toHaveBeenCalledWith(expect.objectContaining({ managedDir: 'C:\\unit-user-data\\gateway-keys', registryPath: 'C:\\unit-user-data\\gateway-keys.json', label: 'work key' }));
+    expect(state.createKey).toHaveBeenCalledWith(expect.objectContaining({
+      managedDir: join('C:/unit-user-data', 'gateway-keys'),
+      registryPath: join('C:/unit-user-data', 'gateway-keys.json'),
+      label: 'work key',
+    }));
     const error = await invokeError(ipc.gateway.createClientKey, 42);
     expect(error.code).toBe('GATEWAY_PAIRING_INVALID');
   });
@@ -99,7 +104,7 @@ describe('gateway ipc', () => {
     expect(result.hostName).toBe('win35');
     expect(result.pairing).toMatchObject({ serverUrl: gateway.serverUrl, deviceId: gateway.deviceId, pinKind: 'host-key', keyId: 'C:/Users/unit/.ssh/id_ed' });
     expect(result.pairing.fingerprint).toMatch(/^SHA256:[A-Za-z0-9+/]{43}$/);
-    expect(state.writePairing).toHaveBeenCalledWith('C:\\unit-user-data\\gateway-hosts.json', expect.objectContaining({
+    expect(state.writePairing).toHaveBeenCalledWith(join('C:/unit-user-data', 'gateway-hosts.json'), expect.objectContaining({
       name: 'win35', user: 'user', identityFile: 'C:/Users/unit/.ssh/id_ed', gateway, pinKind: 'host-key', keyId: 'C:/Users/unit/.ssh/id_ed', accountSub: 'unit-account-sub',
     }));
   });

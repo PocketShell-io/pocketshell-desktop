@@ -109,18 +109,23 @@ afterEach(() => {
 });
 
 describe('connection store — the automatic reconnect FSM', () => {
-  it('restores persisted auto-forwarding before exposing the initial connection', async () => {
+  it('exposes the initial connection immediately and restores persisted auto-forwarding in the background on workspaceReady', async () => {
     fwdIsAutoEnabled.mockResolvedValue(true);
     const connection = useConnectionStore();
     fwdStartAuto.mockImplementationOnce(async () => {
-      expect(connection.connectionId).toBeNull();
+      expect(connection.connectionId).toBe('conn-1');
     });
 
     await connection.connect(HOST_WITH_LOCAL_FORWARD, undefined);
+    expect(connection.connectionId).toBe('conn-1');
+    expect(fwdIsAutoEnabled).not.toHaveBeenCalled();
+
+    connection.workspaceReady('conn-1');
+    await Promise.resolve();
+    await Promise.resolve();
 
     expect(fwdIsAutoEnabled).toHaveBeenCalledWith('conn-1');
     expect(fwdStartAuto).toHaveBeenCalledWith('conn-1', HOST_WITH_LOCAL_FORWARD.localForwards);
-    expect(connection.connectionId).toBe('conn-1');
   });
 
   it('schedules the first retry 5s out when the link drops', async () => {

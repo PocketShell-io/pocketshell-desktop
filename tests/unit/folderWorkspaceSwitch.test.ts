@@ -139,7 +139,7 @@ describe('moving between two workspaces whose sessions share a tag', () => {
     const wrapper = await openWorkspace([aplexerRow('~/git/a', 1)], '~/git/a');
     // The first workspace's `main` is mounted, joined under its own identity.
     expect(terminalSlots(wrapper)).toHaveLength(1);
-    expect(wrapper.find('.stub-terminal').attributes('session-key')).toBe('aplexer:~/git/a:main');
+    expect(wrapper.find('.stub-terminal').attributes('session-key')).toBe('aplexer:apx-a');
 
     // Click the second folder's row in the panel: same component, new `:folder`.
     navigate('~/git/b');
@@ -152,7 +152,7 @@ describe('moving between two workspaces whose sessions share a tag', () => {
     // one away, and the foreign pane did not survive the switch.
     const slots = terminalSlots(wrapper);
     expect(slots).toHaveLength(1);
-    expect(wrapper.find('.stub-terminal').attributes('session-key')).toBe('aplexer:~/git/b:main');
+    expect(wrapper.find('.stub-terminal').attributes('session-key')).toBe('aplexer:apx-b');
     expect(wrapper.find('.stub-terminal').attributes('session-name')).toBe('main');
     expect(slots[0]?.attributes('style') ?? '').not.toContain('none');
   });
@@ -176,7 +176,7 @@ describe('moving between two workspaces whose sessions share a tag', () => {
     await flush();
 
     expect(terminalSlots(wrapper)).toHaveLength(1);
-    expect(wrapper.find('.stub-terminal').attributes('session-key')).toBe('aplexer:~/git/b:main');
+    expect(wrapper.find('.stub-terminal').attributes('session-key')).toBe('aplexer:apx-b');
   });
 
   it('seeds a Files tab opened during the arrival window at THIS folder, not the one left', async () => {

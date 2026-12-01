@@ -13,18 +13,17 @@ import { USER_BIN_DIRS } from '@pocketshell/core';
  * are probed, not what the host is judged to be missing.
  */
 
-/** Minimal SshService double: one canned reply per command substring. */
+/** Minimal SshService double: replies to the batched host probe script with key=value lines + PS_PROBE_END. */
 function fakeSsh(
-  replies: { match: RegExp; stdout: string; exitCode?: number }[],
+  lines: string[],
   log: string[] = [],
   platform: 'posix' | 'windows' = 'posix',
 ): SshService {
+  const stdout = [...lines, 'PS_PROBE_END'].join('\n') + '\n';
   return {
     exec: (_id: string, command: string) => {
       log.push(command);
-      const hit = replies.find((r) => r.match.test(command));
-      if (!hit) return Promise.resolve({ stdout: '', stderr: '', exitCode: 127 });
-      return Promise.resolve({ stdout: hit.stdout, stderr: '', exitCode: hit.exitCode ?? 0 });
+      return Promise.resolve({ stdout, stderr: '', exitCode: 0 });
     },
     hostPlatform: (_id: string) => Promise.resolve(platform),
   } as unknown as SshService;
@@ -53,16 +52,15 @@ describe('runBootstrap', () => {
     const log: string[] = [];
     const ssh = fakeSsh(
       [
-        { match: /command -v tmuxctl/, stdout: '/home/alexey/.local/bin/tmuxctl\n' },
-        { match: /tmuxctl --version/, stdout: 'tmuxctl 0.4.44\n' },
-        { match: /command -v pocketshell/, stdout: '/home/alexey/.local/bin/pocketshell\n' },
-        { match: /pocketshell --version/, stdout: 'pocketshell 0.4.44\n' },
-        { match: /command -v tmux\b/, stdout: '/usr/bin/tmux\n' },
-        { match: /tmux --version/, stdout: 'tmux 3.4\n' },
-        { match: /command -v uv/, stdout: '/usr/bin/uv\n' },
-        { match: /command -v systemctl/, stdout: '/usr/bin/systemctl\n' },
-        { match: /is-active/, stdout: 'active\n' },
-        { match: /is-enabled/, stdout: 'enabled\n' },
+        'path.tmuxctl=/home/alexey/.local/bin/tmuxctl',
+        'version.tmuxctl=tmuxctl 0.4.44',
+        'path.pocketshell=/home/alexey/.local/bin/pocketshell',
+        'version.pocketshell=pocketshell 0.4.44',
+        'path.tmux=/usr/bin/tmux',
+        'version.tmux=tmux 3.4',
+        'installer=uv',
+        'daemon.running=0',
+        'daemon.enabled=0',
       ],
       log,
     );
@@ -84,11 +82,11 @@ describe('runBootstrap', () => {
     const log: string[] = [];
     const ssh = fakeSsh(
       [
-        { match: /command -v pocketshell/, stdout: '/usr/bin/pocketshell\n' },
-        { match: /pocketshell --version/, stdout: 'pocketshell 0.4.44\n' },
-        { match: /command -v tmux\b/, stdout: '/usr/bin/tmux\n' },
-        { match: /tmux --version/, stdout: 'tmux 3.4\n' },
-        // tmuxctl, `a`, uv/pipx and systemctl all fall through to exit 127.
+        'path.pocketshell=/usr/bin/pocketshell',
+        'version.pocketshell=pocketshell 0.4.44',
+        'path.tmux=/usr/bin/tmux',
+        'version.tmux=tmux 3.4',
+        'installer=',
       ],
       log,
     );
@@ -101,11 +99,11 @@ describe('runBootstrap', () => {
     // The aplexer probe rides the same widened PATH as the helper probe — on
     // a uv/pipx pocketshell host that PATH is what makes the bundled `a`
     // findable, so this is the join's real binary being searched properly.
-    expect(log.some((c) => /command -v a[' ]/.test(c) && c.includes('uv/tools/pocketshell/bin'))).toBe(true);
+    expect(log.some((c) => /command -v a[)' ]/.test(c) && c.includes('uv/tools/pocketshell/bin'))).toBe(true);
   });
 
   it('never throws on a host where nothing is installed', async () => {
-    const result = await runBootstrap(fakeSsh([]), 'conn-1');
+    const result = await runBootstrap(fakeSsh(['installer=']), 'conn-1');
 
     expect(result.tmuxctl.installed).toBe(false);
     expect(result.pocketshell.installed).toBe(false);
@@ -121,8 +119,8 @@ describe('runBootstrap', () => {
     const log: string[] = [];
     const ssh = fakeSsh(
       [
-        { match: /command -v a[' ]/, stdout: 'C:/Users/alexey/bin/a\n' },
-        { match: /command -v uv/, stdout: 'C:/Users/alexey/.local/bin/uv.exe\n' },
+        'path.a=C:/Users/alexey/bin/a',
+        'installer=uv',
       ],
       log,
       'windows',
@@ -138,7 +136,7 @@ describe('runBootstrap', () => {
     expect(log.some((c) => /command -v pocketshell/.test(c))).toBe(false);
     expect(log.some((c) => /command -v tmuxctl/.test(c))).toBe(false);
     expect(log.some((c) => /command -v tmux\b/.test(c))).toBe(false);
-    expect(log.some((c) => /command -v a[' ]/.test(c))).toBe(true);
-    expect(log.some((c) => /command -v uv/.test(c))).toBe(true);
+    expect(log.some((c) => /command -v a[)' ]/.test(c))).toBe(true);
+    expect(log.some((c) => /\buv\b/.test(c))).toBe(true);
   });
 });

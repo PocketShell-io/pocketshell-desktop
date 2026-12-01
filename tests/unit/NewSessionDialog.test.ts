@@ -327,7 +327,7 @@ describe('NewSessionDialog outcome', () => {
       new Promise<void>((resolve) => { finish = resolve; }));
     await button(wrapper, 'Start shell')!.trigger('click');
     await flush(wrapper);
-    expect(refresh).toHaveBeenCalledWith('conn-1');
+    expect(refresh).toHaveBeenCalledWith('conn-1', { fresh: true });
     expect(button(wrapper, 'Start shell')!.attributes('disabled')).toBeDefined();
     expect(wrapper.emitted('started')).toBeUndefined();
     expect(wrapper.text()).not.toContain('may have succeeded');

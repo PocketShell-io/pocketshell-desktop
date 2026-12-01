@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import type { HostEntry } from '@pocketshell/core';
 import { serializeSyncPayload } from '@pocketshell/core';
 
@@ -12,6 +12,7 @@ const syncApi = vi.hoisted(() => ({
   pull: vi.fn(),
   push: vi.fn(async () => ({ kind: 'ok', version: 1 })),
   applyHosts: vi.fn(async () => ({ added: [] })),
+  accountHosts: vi.fn(async () => null),
 }));
 
 const listConfigHosts = vi.hoisted(() => vi.fn());
@@ -48,8 +49,7 @@ function host(name: string, hostname = name + '.example'): HostEntry {
 }
 
 async function flush(): Promise<void> {
-  await Promise.resolve();
-  await Promise.resolve();
+  await flushPromises();
 }
 
 beforeEach(() => {
@@ -75,7 +75,7 @@ describe('AccountView', () => {
     await flush();
 
     await wrapper.get('input[type="password"]').setValue('pw');
-    await wrapper.get('.host-heading .btn-ghost').trigger('click');
+    await wrapper.get('[data-testid="account-check"]').trigger('click');
     await flush();
 
     expect(wrapper.text()).toContain('In account');

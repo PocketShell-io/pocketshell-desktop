@@ -201,6 +201,10 @@ describe('shared CSS font defaults', () => {
   it('keeps the CSS mono stack aligned with the font policy fallback', () => {
     const css = readFileSync(UI_TOKENS, 'utf8');
     const stack = /--font-mono:\s*([^;]+);/.exec(css)?.[1]?.trim();
-    expect(stack).toBe(resolveMonoStack(null));
+    const resolved = resolveMonoStack(null);
+    // tokens.css carries the OS fallback tail; fontCssVariables() prepends the
+    // bundled face ('JetBrains Mono') at runtime onto :root.
+    expect(stack).toBeTruthy();
+    expect(resolved === stack || resolved.endsWith(`, ${stack}`)).toBe(true);
   });
 });
