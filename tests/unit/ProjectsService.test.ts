@@ -858,6 +858,9 @@ describe('ProjectsService.killSession', () => {
       ok: true,
       error: null,
       code: null,
+      // tmux kills have no survivor concept — the field is the aplexer
+      // path's (a foreign daemon adopted into the session tree).
+      survivors: [],
     });
     // Both `=`s matter. On the probe it stops `git-x` reading as taken because
     // `git-x-2` exists; on the kill it stops a bare `-t` prefix-matching a
@@ -936,6 +939,7 @@ describe('ProjectsService.killSession — aimed by the locator', () => {
       ok: true,
       error: null,
       code: null,
+      survivors: [],
     });
     const aimed = commands.map(inner).filter((c) => c.includes("-S '"));
     // Both the existence probe and the kill carry `-S` to the server the sweep
@@ -974,6 +978,79 @@ describe('ProjectsService.killSession — aimed by the locator', () => {
     // two real commands, not about the sweep text.
     const real = commands.map(inner).filter((c) => !c.includes('list-panes'));
     expect(real.every((c) => !c.includes('-S '))).toBe(true);
+  });
+});
+
+/**
+ * The aplexer kill path, where survivors exist: another user's processes the
+ * host's teardown could not signal ride a SUCCESSFUL kill (the 2026-11-30
+ * gha-minutes wedge — gha-runner's dirmngr/gpg-agent adopted into a finished
+ * session's tree). The result must carry them for the UI; an old host that
+ * prints no survivors field reads as the ordinary contained kill.
+ */
+describe('ProjectsService.killSession on an aplexer host', () => {
+  const WS = `${HOME}/git/x`;
+
+  function aplexerKillResponders(killOutput: string): Responder[] {
+    return [
+      (c) => (c.includes('command -v a') ? ok('/usr/local/bin/a') : null),
+      (c) =>
+        c.includes('a snapshot --json')
+          ? ok(
+              JSON.stringify([
+                {
+                  id: 'apx-1',
+                  workspace: WS,
+                  tag: 'gha-minutes',
+                  phase: 'running',
+                  worker_alive: true,
+                },
+              ]),
+            )
+          : null,
+      (c) => (c.includes('a kill') ? ok(killOutput) : null),
+    ];
+  }
+
+  it('carries the host’s survivor report through a successful kill', async () => {
+    const { projects, commands } = serviceWithAplexer(
+      aplexerKillResponders(
+        JSON.stringify({
+          id: 'apx-1',
+          signal: 9,
+          record_removed: true,
+          survivors: [
+            {
+              pid: 370878,
+              uid: 1001,
+              command: 'dirmngr --homedir /home/gha-runner/.gnupg --daemon',
+            },
+          ],
+        }),
+      ),
+    );
+    const out = await projects.killSession(CONN, 'gha-minutes');
+    expect(out).toEqual({
+      ok: true,
+      error: null,
+      code: null,
+      survivors: [
+        {
+          pid: 370878,
+          uid: 1001,
+          command: 'dirmngr --homedir /home/gha-runner/.gnupg --daemon',
+        },
+      ],
+    });
+    expect(commands.map(inner).some((c) => c.includes('a kill'))).toBe(true);
+  });
+
+  it('reads an old host — no survivors field — as the ordinary contained kill', async () => {
+    const { projects } = serviceWithAplexer(
+      aplexerKillResponders(JSON.stringify({ id: 'apx-1', signal: 9, record_removed: true })),
+    );
+    const out = await projects.killSession(CONN, 'gha-minutes');
+    expect(out).toEqual({ ok: true, error: null, code: null, survivors: [] });
   });
 });
 

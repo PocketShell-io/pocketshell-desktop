@@ -1,6 +1,6 @@
 import type { AplexerSessionRecord, AplexerSessionRef, CloneProgress, CloneResult, CreateFolderRequest, CreateFolderResult, HomeResult, KillSessionResult, RenameSessionResult, ReposListRequest, ReposListResult, ReposScopeResult, SessionNamePolicy, StartSessionFailure, StartSessionRequest, StartSessionResult } from '@pocketshell/core';
 import { bashPathForm, windowsWorkspaceForm, HostCliFailed } from '@pocketshell/core';
-export type { AplexerSessionRef, CloneProgress, CloneResult, CreateFolderRequest, CreateFolderResult, HomeResult, KillSessionFailure, KillSessionResult, RenameSessionFailure, RenameSessionResult, ReposListRequest, ReposListResult, SessionNamePolicy, StartSessionFailure, StartSessionRequest, StartSessionResult } from '@pocketshell/core';
+export type { AplexerKillSurvivor, AplexerSessionRef, CloneProgress, CloneResult, CreateFolderRequest, CreateFolderResult, HomeResult, KillSessionFailure, KillSessionResult, RenameSessionFailure, RenameSessionResult, ReposListRequest, ReposListResult, SessionNamePolicy, StartSessionFailure, StartSessionRequest, StartSessionResult } from '@pocketshell/core';
 /**
  * Project-folder-first session creation — the desktop half of the flow the
  * Android app already ships.
@@ -944,11 +944,11 @@ export class ProjectsService {
       try {
         await native.requireCapability('sessions.kill');
         const id = await this.nativeSessionId(native, name, ref);
-        if (!id) return { ok: false, code: 'not-found', error: 'This native session is no longer running.' };
+        if (!id) return { ok: false, code: 'not-found', error: 'This native session is no longer running.', survivors: [] };
         await native.killSession(id);
-        return { ok: true, error: null, code: null };
+        return { ok: true, error: null, code: null, survivors: [] };
       } catch (error) {
-        return { ok: false, code: error instanceof NativeCommandError && error.exitCode === 3 ? 'not-found' : 'kill-failed', error: (error as Error).message };
+        return { ok: false, code: error instanceof NativeCommandError && error.exitCode === 3 ? 'not-found' : 'kill-failed', error: (error as Error).message, survivors: [] };
       }
     }
     // An aplexer-backed row is killed by id. The lookup below also covers a
@@ -957,15 +957,20 @@ export class ProjectsService {
     const aplexerId = await this.resolveAplexerId(connectionId, name, ref);
     if (aplexerId !== null) {
       const killed = await this.aplexer!.killSession(connectionId, aplexerId);
-      if (killed.ok) return { ok: true, error: null, code: null };
+      // Survivors ride a SUCCESSFUL kill: another user's processes the
+      // host's teardown could not signal (the 2026-11-30 gha-minutes
+      // wedge). The kill is done — the session is gone — and the caller
+      // surfaces the names; a failure path has no survivor list to trust.
+      if (killed.ok) return { ok: true, error: null, code: null, survivors: killed.survivors };
       if (killed.notFound) {
         return {
           ok: false,
           error: `"${name}" is not running on this host any more.`,
           code: 'not-found',
+          survivors: [],
         };
       }
-      return { ok: false, error: killed.error, code: 'kill-failed' };
+      return { ok: false, error: killed.error, code: 'kill-failed', survivors: [] };
     }
     const located = await this.helper.locateSession(connectionId, name);
     if (located.status === 'absent') {
@@ -973,6 +978,7 @@ export class ProjectsService {
         ok: false,
         error: `"${name}" is not running on this host any more.`,
         code: 'not-found',
+        survivors: [],
       };
     }
     // `unknown` keeps the bare default-socket spelling: a failed sweep proves
@@ -990,6 +996,7 @@ export class ProjectsService {
         ok: false,
         error: `"${name}" is not running on this host any more.`,
         code: 'not-found',
+        survivors: [],
       };
     }
 
@@ -999,9 +1006,9 @@ export class ProjectsService {
     );
     if (killed.exitCode !== 0) {
       const detail = killed.stderr.trim() || killed.stdout.trim();
-      return { ok: false, error: detail || `Could not stop "${name}".`, code: 'kill-failed' };
+      return { ok: false, error: detail || `Could not stop "${name}".`, code: 'kill-failed', survivors: [] };
     }
-    return { ok: true, error: null, code: null };
+    return { ok: true, error: null, code: null, survivors: [] };
   }
 
   /**
