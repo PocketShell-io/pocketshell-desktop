@@ -81,6 +81,12 @@ vi.mock('@xterm/xterm', () => ({
       this.resizeListeners.push(cb);
       return { dispose: () => {} };
     }
+    onRender(): { dispose: () => void } {
+      return { dispose: () => {} };
+    }
+    onCursorMove(): { dispose: () => void } {
+      return { dispose: () => {} };
+    }
     registerLinkProvider(): { dispose: () => void } {
       return { dispose: () => {} };
     }

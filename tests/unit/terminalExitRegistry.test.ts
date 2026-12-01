@@ -45,6 +45,12 @@ vi.mock('@xterm/xterm', () => ({
     onResize(): { dispose: () => void } {
       return { dispose: () => {} };
     }
+    onRender(): { dispose: () => void } {
+      return { dispose: () => {} };
+    }
+    onCursorMove(): { dispose: () => void } {
+      return { dispose: () => {} };
+    }
     registerLinkProvider(): { dispose: () => void } {
       return { dispose: () => {} };
     }

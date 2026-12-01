@@ -24,6 +24,7 @@ vi.mock('@xterm/xterm', () => ({
   Terminal: class {
     cols = 80;
     rows = 24;
+    options: Record<string, unknown> = {};
     loadAddon(): void {}
     open(): void {}
     focus(): void {}
@@ -41,6 +42,12 @@ vi.mock('@xterm/xterm', () => ({
       return { dispose: () => {} };
     }
     onResize(): { dispose: () => void } {
+      return { dispose: () => {} };
+    }
+    onRender(): { dispose: () => void } {
+      return { dispose: () => {} };
+    }
+    onCursorMove(): { dispose: () => void } {
       return { dispose: () => {} };
     }
     registerLinkProvider(): { dispose: () => void } {

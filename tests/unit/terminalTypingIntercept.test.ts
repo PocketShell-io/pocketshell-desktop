@@ -41,6 +41,7 @@ vi.mock('@xterm/xterm', () => ({
     textarea = document.createElement('textarea');
     cols = 80;
     rows = 24;
+    options: Record<string, unknown> = {};
     loadAddon(): void {}
     open(): void {}
     focus(): void {}
@@ -60,6 +61,12 @@ vi.mock('@xterm/xterm', () => ({
       return { dispose: () => { terminalData = null; } };
     }
     onResize(): { dispose: () => void } {
+      return { dispose: () => {} };
+    }
+    onRender(): { dispose: () => void } {
+      return { dispose: () => {} };
+    }
+    onCursorMove(): { dispose: () => void } {
       return { dispose: () => {} };
     }
     registerLinkProvider(): { dispose: () => void } {
@@ -216,7 +223,7 @@ describe('native Ctrl-b suffix remains terminal-owned with default composer typi
     await flushPromises();
     expect(customKeyHandler).not.toBeNull();
     expect(terminalData).not.toBeNull();
-    expect(useShellsStore().shellIdFor(sessionIdentityKey('main', { backend: 'aplexer', workspace: 'C:/workspace' }))).toBe('shell-1');
+    expect(useShellsStore().shellIdFor(sessionIdentityKey('main', { backend: 'aplexer', workspace: 'C:/workspace', aplexerId: uuid }))).toBe('shell-1');
     vi.mocked(api.shell.input).mockClear();
     // The xterm fixture forwards bytes only if the real component handler permits it.
     const prefixEvent = keydown('b', { ctrlKey: true });
@@ -268,7 +275,7 @@ async function nativePane(overrides: Partial<{
   await flushPromises();
   expect(customKeyHandler).not.toBeNull();
   return { wrapper, connection, settings: useSettingsStore(), shells: useShellsStore(),
-    key: sessionIdentityKey(props.sessionName, { backend: props.backend, workspace: props.workspace }) };
+    key: sessionIdentityKey(props.sessionName, { backend: props.backend, workspace: props.workspace, aplexerId: props.aplexerId }) };
 }
 
 function prefix(mods: Partial<KeyboardEventInit> = {}): void {
@@ -523,13 +530,16 @@ describe('intentional native detach versus unexpected client exit', () => {
     // must neither detach the new identity nor recover against that identity.
     await wrapper.setProps({ aplexerId: '22222222-2222-4222-8222-222222222222' });
     prefix(); terminalData!('\u0002');
-    expect(customKeyHandler!(keydown('d'))).toBe(true); terminalData!('d');
+    // Since sessionIdentityKey includes aplexerId, the new UUID has no registered
+    // shell yet: prefix ownership refuses to arm and 'd' stays composer-owned.
+    composerKey('d');
     await flushPromises();
     const count = vi.mocked(api.shell.attachSession).mock.calls.length;
     vi.mocked(api.shell.onExited).mock.calls.at(-1)![0]({ shellId: 'shell-1', exitCode: 0 });
     await flushPromises();
+    // Same-generation prop update probes the current target (22222222-...),
+    // which is absent from the listing, so no re-attach occurs.
     expect(api.shell.attachSession).toHaveBeenCalledTimes(count);
-    expect(api.helper.sessionsList).not.toHaveBeenCalled();
   });
 
   it('refuses recovery when target identity changes during the live-session verdict', async () => {
@@ -943,7 +953,9 @@ describe('mounted input adapter ownership and fences', () => {
     await flushPromises();
     expect(adapter.targets).toHaveLength(1);
     expect(adapter.target()).toBe(target);
-    expect(target.sessionKey).toBe(sessionIdentityKey('next', { backend: 'aplexer', workspace: 'C:/workspace' }));
+    expect(target.sessionKey).toBe(sessionIdentityKey('next', {
+      backend: 'aplexer', workspace: 'C:/workspace', aplexerId: '22222222-2222-4222-8222-222222222222',
+    }));
     expect(target.sessionKey).not.toBe(key);
     composerKey('a');
     expect(wrapper.emitted('typed')).toEqual([['a']]);

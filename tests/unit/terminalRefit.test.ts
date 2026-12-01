@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { nextTick } from 'vue';
+import { resolveMonoStack } from '@ui/fonts';
 
 /**
  * The re-fit, which is the part of a size change that reaches the far end.
@@ -70,6 +71,12 @@ vi.mock('@xterm/xterm', () => ({
       return { dispose: () => {} };
     }
     onResize(): { dispose: () => void } {
+      return { dispose: () => {} };
+    }
+    onRender(): { dispose: () => void } {
+      return { dispose: () => {} };
+    }
+    onCursorMove(): { dispose: () => void } {
       return { dispose: () => {} };
     }
     registerLinkProvider(): { dispose: () => void } {
@@ -168,6 +175,7 @@ async function mountTerminal(): Promise<VueWrapper> {
   // `showTarget` now measures again on the far side of it, so a count taken
   // too early leaves that fit to land in the middle of the test it precedes.
   for (let i = 0; i < 10; i++) await nextTick();
+  runFrames();
   fits = 0;
   frames = [];
   return wrapper;
@@ -260,6 +268,8 @@ describe('the terminal re-fits when the cell or the viewport changes', () => {
     // Same at the ceiling, where zoomIn can no longer move.
     settings.set('zoomPercent', 200);
     await settle();
+    // Drain the async remeasureAfterFontLoad callback queued by the zoom set above.
+    await settle();
     fits = 0;
     settings.zoomIn();
     await settle();
@@ -273,9 +283,7 @@ describe('the terminal re-fits when the cell or the viewport changes', () => {
     settings.set('monospaceFontFamily', 'JetBrains Mono');
     await settle();
 
-    expect(termOptions['fontFamily']).toBe(
-      `"JetBrains Mono", Consolas, 'Cascadia Mono', ui-monospace, monospace`,
-    );
+    expect(termOptions['fontFamily']).toBe(resolveMonoStack('JetBrains Mono'));
     expect(fits).toBe(1);
   });
 
