@@ -29,7 +29,7 @@ import { lastFolderKey } from '@ui/app/workspaceState';
  * is a race: cancel against a connect that is still out.
  */
 
-const routerPush = vi.fn();
+const routerPush = vi.fn(async () => undefined);
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: routerPush }),
 }));
